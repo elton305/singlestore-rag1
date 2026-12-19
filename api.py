@@ -2,6 +2,44 @@ from fastapi import FastAPI, Query
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from app import embed_text, get_connection
+import re
+
+
+def clean_text(text: str) -> str:
+    # Remove citation brackets like [1], [1][2]
+    text = re.sub(r"\[\d+\]", "", text)
+    # Remove repeated adjacent title prefixes like "RAG RAG is..."
+    text = re.sub(r"\b(.{15,80}?)\s+\1\b", r"\1", text, flags=re.IGNORECASE)
+    # Collapse newlines/extra spaces
+    text = re.sub(r"\s+", " ", text).strip()
+    return text
+
+
+def extract_relevant_snippet(chunk: str, query: str, max_sentences: int = 3) -> str:
+    text = clean_text(chunk)
+    sentences = re.split(r"(?<=[.!?])\s+(?=[A-Z0-9\"])", text)
+
+    # Drop a trailing cut-off fragment that has no sentence-ending punctuation
+    if sentences and not re.search(r"[.!?][\"')\]]?$", sentences[-1]):
+        sentences = sentences[:-1]
+
+    if not sentences:
+        return text
+
+    terms = {w.lower() for w in re.findall(r"[a-z0-9]{3,}", query)}
+    if terms:
+        ranked = sorted(
+            enumerate(sentences),
+            key=lambda item: (
+                sum(1 for t in terms if t in item[1].lower()),
+                -item[0],
+            ),
+            reverse=True,
+        )
+        picked = sorted(i for i, _ in ranked[:max_sentences])
+        return " ".join(sentences[i] for i in picked).strip()
+
+    return " ".join(sentences[:max_sentences]).strip()
 
 app = FastAPI(title="SingleStore RAG API")
 app.mount("/static", StaticFiles(directory="static"), name="static")
@@ -16,7 +54,7 @@ def home():
 def ask(
     q: str = Query(..., min_length=1),
     category: str | None = None,
-    top_k: int = Query(3, ge=1, le=20),
+    top_k: int = Query(1, ge=1, le=1),
 ):
     vec_json = str(embed_text(q, dims=384))
 
@@ -58,7 +96,7 @@ def ask(
                 "title": r[1],
                 "category": r[2],
                 "chunk_index": r[3],
-                "content": r[4],
+                "content": extract_relevant_snippet(r[4], q, max_sentences=3),
                 "score": r[5],
             }
             for r in rows
