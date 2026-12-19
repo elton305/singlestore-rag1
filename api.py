@@ -88,7 +88,7 @@ def ask(
         conn.close()
 
 
-    MIN_SCORE = 0.6  # tune after testing 2-3 unrelated queries
+    MIN_SCORE = 0.55  # tune after testing 2-3 unrelated queries
     filtered_rows = [r for r in rows if r[5] is not None and r[5] >= MIN_SCORE]
 
     if not filtered_rows:
