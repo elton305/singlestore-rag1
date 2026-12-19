@@ -87,6 +87,18 @@ def ask(
     finally:
         conn.close()
 
+
+    MIN_SCORE = 0.6  # tune after testing 2-3 unrelated queries
+    filtered_rows = [r for r in rows if r[5] is not None and r[5] >= MIN_SCORE]
+
+    if not filtered_rows:
+        return {
+            "query": q,
+            "category": category,
+            "results": [],
+            "message": "No relevant match found in the indexed documents.",
+        }
+
     return {
         "query": q,
         "category": category,
@@ -99,6 +111,6 @@ def ask(
                 "content": extract_relevant_snippet(r[4], q, max_sentences=3),
                 "score": r[5],
             }
-            for r in rows
+            for r in filtered_rows
         ],
     }
