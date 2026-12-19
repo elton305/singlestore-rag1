@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>SingleStore RAG Search</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 760px; margin: 2rem auto; padding: 0 1rem; }
+    form { display: flex; gap: 0.5rem; margin-bottom: 1.5rem; }
+    input, select, button { padding: 0.6rem; font-size: 1rem; }
+    input { flex: 1; }
+    .card { border: 1px solid #ddd; border-radius: 8px; padding: 1rem; margin-bottom: 0.75rem; }
+    .meta { font-size: 0.85rem; color: #555; margin-bottom: 0.4rem; }
+  </style>
+</head>
+<body>
+  <h1>Ask RAG.pdf</h1>
+  <form id="ask-form">
+    <input id="q" type="text" placeholder="Enter a question or phrase..." required />
+    <select id="category">
+      <option value="">All categories</option>
+      <option value="rag" selected>rag</option>
+      <option value="general">general</option>
+    </select>
+    <button type="submit">Search</button>
+  </form>
+  <div id="results"></div>
+
+  <script>
+    const form = document.getElementById("ask-form");
+    const results = document.getElementById("results");
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const q = document.getElementById("q").value;
+      const category = document.getElementById("category").value;
+      const params = new URLSearchParams({ q, top_k: "3" });
+      if (category) params.set("category", category);
+
+      results.innerHTML = "Searching...";
+      const res = await fetch(`/ask?${params}`);
+      const data = await res.json();
+      if (!res.ok) {
+        results.innerHTML = `<p>Error: ${data.detail || res.status}</p>`;
+        return;
+      }
+      results.innerHTML = data.results.map(r => `
+        <div class="card">
+          <div class="meta">${r.doc_id} · chunk ${r.chunk_index} · score ${Number(r.score).toFixed(4)}</div>
+          <div>${r.content}</div>
+        </div>
+      `).join("") || "<p>No matches.</p>";
+    });
+  </script>
+</body>
+</html>
