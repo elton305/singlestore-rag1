@@ -34,4 +34,6 @@ A Retrieval-Augmented Generation (RAG) web app backed by **SingleStore**, **Fast
 ## Notes & Trade-offs
 
 - **Query-time snippet cleanup:** `extract_relevant_snippet` strips bracketed citations and drops trailing incomplete fragments on read so existing rows don't require an immediate re-embed.
-- **Chunking limitation:** Fixed-size PDF chunks can still split mid-thought across boundaries; sentence-aware chunking with overlap is the next ingestion upgrade.
+- **Ingestion cleanup (`app.py`):** repeated page headers/footers, misplaced section headings, figure captions and the trailing reference list are removed before chunking. Chunks are sentence-aware (~800 chars, never split mid-word). Re-run `python app.py` after changing ingestion code.
+- **Search (`api.py` `/ask`):** fetches the top 10 vector matches, keeps those scoring >= `MIN_SCORE` (0.65) or containing every query keyword (score >= 0.45), then re-ranks by keyword coverage and, for "what is X" questions, a sentence that defines X. The snippet starts at that definition or at the 3-sentence run covering the most query words.
+- **Tuning:** `python score_check.py "question"` prints raw scores. All matching is local; no paid API is used.
